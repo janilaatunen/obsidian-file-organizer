@@ -1,6 +1,8 @@
-import { App, Notice, Plugin, PluginSettingTab, Setting, TFile, getAllTags, moment, normalizePath } from 'obsidian';
-import { normalizeFolderPath, planMoves, rulesSignature } from './organizer.ts';
+import { Notice, Plugin, TFile, getAllTags, moment, normalizePath } from 'obsidian';
+import { countFiles, createRule, normalizeFolderPath, planMoves, rulesSignature } from './organizer.ts';
 import type { OrganizableFile, OrganizeRule, PlannedMove } from './organizer.ts';
+import { ReviewModal } from './review-modal.ts';
+import { FileOrganizerSettingTab } from './settings-tab.ts';
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -17,6 +19,7 @@ interface FileOrganizerSettings {
 	organizeOnStartup: boolean;
 	automaticOrganization: boolean;
 	lastOrganized: number; // timestamp
+	lastMovedCount: number | null; // null until this version has run once
 	lastRulesSignature: string;
 	excludedFolders: string[];
 	logToDailyNote: boolean;
@@ -28,19 +31,11 @@ const DEFAULT_SETTINGS: FileOrganizerSettings = {
 	organizeOnStartup: true,
 	automaticOrganization: true,
 	lastOrganized: 0,
+	lastMovedCount: null,
 	lastRulesSignature: '',
 	excludedFolders: ['Templates'],
 	logToDailyNote: true,
 	dailyNotesFolder: 'Daily Notes'
-}
-
-export function createRule(values: Partial<OrganizeRule> = {}): OrganizeRule {
-	const id = values.id || Math.random().toString(36).slice(2);
-	return { tag: '', folder: '', fileType: '', filenamePattern: '', ...values, id };
-}
-
-export function countFiles(count: number): string {
-	return `${count} ${count === 1 ? 'file' : 'files'}`;
 }
 
 export default class FileOrganizerPlugin extends Plugin {
@@ -60,7 +55,7 @@ export default class FileOrganizerPlugin extends Plugin {
 		this.addCommand({
 			id: 'organize-files-now',
 			name: 'Organize files now',
-			callback: () => this.organizeNow()
+			callback: () => this.reviewMoves()
 		});
 	}
 
@@ -103,10 +98,17 @@ export default class FileOrganizerPlugin extends Plugin {
 		await this.applyMoves(this.planMoves(file => file.stat.mtime > since));
 	}
 
-	async organizeNow() {
+	/** Shows every planned move and waits for confirmation. */
+	reviewMoves(onApplied?: () => void) {
 		const moves = this.planMoves();
-		await this.applyMoves(moves);
-		if (!moves.length) new Notice('File Organizer: No files to move');
+		if (!moves.length) {
+			new Notice('File Organizer: No files to move');
+			return;
+		}
+		new ReviewModal(this.app, moves, async chosen => {
+			await this.applyMoves(chosen);
+			onApplied?.();
+		}).open();
 	}
 
 	planMoves(include: (file: TFile) => boolean = () => true): Move[] {
@@ -154,6 +156,7 @@ export default class FileOrganizerPlugin extends Plugin {
 			}
 
 			this.settings.lastOrganized = Date.now();
+			this.settings.lastMovedCount = moved.length;
 			this.settings.lastRulesSignature = this.currentSignature();
 			await this.saveSettings();
 
@@ -204,223 +207,5 @@ export default class FileOrganizerPlugin extends Plugin {
 		} catch (error) {
 			console.error('File Organizer: could not write to the daily note', error);
 		}
-	}
-}
-
-class FileOrganizerSettingTab extends PluginSettingTab {
-	plugin: FileOrganizerPlugin;
-
-	constructor(app: App, plugin: FileOrganizerPlugin) {
-		super(app, plugin);
-		this.plugin = plugin;
-	}
-
-	display(): void {
-		const {containerEl} = this;
-		containerEl.empty();
-
-		containerEl.createEl('h1', { text: 'File Organizer Settings' });
-
-		// Organization section
-		containerEl.createEl('h2', { text: 'Organization' });
-
-		// Organize on startup toggle
-		new Setting(containerEl)
-			.setName('Organize on startup')
-			.setDesc('Automatically organize files when Obsidian launches')
-			.addToggle(toggle => toggle
-				.setValue(this.plugin.settings.organizeOnStartup)
-				.onChange(async (value) => {
-					this.plugin.settings.organizeOnStartup = value;
-					await this.plugin.saveSettings();
-				}));
-
-		// Automatic organization toggle
-		new Setting(containerEl)
-			.setName('Automatic organization')
-			.setDesc('Automatically organize files once every 24 hours')
-			.addToggle(toggle => toggle
-				.setValue(this.plugin.settings.automaticOrganization)
-				.onChange(async (value) => {
-					this.plugin.settings.automaticOrganization = value;
-					await this.plugin.saveSettings();
-				}));
-
-		// Manual organize button
-		new Setting(containerEl)
-			.setName('Organize files now')
-			.setDesc('Manually trigger file organization')
-			.addButton(button => button
-				.setButtonText('Organize Now')
-				.setCta()
-				.onClick(() => {
-					this.plugin.organizeNow();
-				}));
-
-		// Logging section
-		containerEl.createEl('h2', { text: 'Logging' });
-
-		// Log to daily note toggle
-		new Setting(containerEl)
-			.setName('Log to daily note')
-			.setDesc('Append a log entry to today\'s daily note when files are moved')
-			.addToggle(toggle => toggle
-				.setValue(this.plugin.settings.logToDailyNote)
-				.onChange(async (value) => {
-					this.plugin.settings.logToDailyNote = value;
-					await this.plugin.saveSettings();
-				}));
-
-		// Daily notes folder setting
-		new Setting(containerEl)
-			.setName('Daily notes folder')
-			.setDesc('Folder where daily notes are stored')
-			.addText(text => text
-				.setPlaceholder('Daily Notes')
-				.setValue(this.plugin.settings.dailyNotesFolder)
-				.onChange(async (value) => {
-					this.plugin.settings.dailyNotesFolder = value;
-					await this.plugin.saveSettings();
-				}));
-
-		// Rules section
-		containerEl.createEl('h2', { text: 'Organization Rules' });
-		containerEl.createEl('p', {
-			text: 'Match files by tag (markdown only), file type, filename pattern, or any combination. Leave fields empty to ignore that criteria. Rules are processed in order (top = highest priority). If a file matches multiple rules, the first matching rule wins.',
-			cls: 'setting-item-description'
-		});
-
-		// Display existing rules
-		this.plugin.settings.rules.forEach((rule, index) => {
-			this.addRuleSetting(containerEl, rule, index);
-		});
-
-		// Add new rule button
-		new Setting(containerEl)
-			.addButton(button => button
-				.setButtonText('Add Rule')
-				.onClick(async () => {
-					this.plugin.settings.rules.push(createRule());
-					await this.plugin.saveRules();
-					this.display();
-				}));
-
-		// Excluded folders section
-		containerEl.createEl('h2', { text: 'Excluded Folders' });
-		containerEl.createEl('p', {
-			text: 'Files in these folders will never be moved.',
-			cls: 'setting-item-description'
-		});
-
-		// Display existing excluded folders
-		this.plugin.settings.excludedFolders.forEach((folder, index) => {
-			this.addExcludedFolderSetting(containerEl, folder, index);
-		});
-
-		// Add new excluded folder button
-		new Setting(containerEl)
-			.addButton(button => button
-				.setButtonText('Add Excluded Folder')
-				.onClick(async () => {
-					this.plugin.settings.excludedFolders.push('');
-					await this.plugin.saveRules();
-					this.display();
-				}));
-	}
-
-	addRuleSetting(containerEl: HTMLElement, rule: OrganizeRule, index: number) {
-		const ruleSetting = new Setting(containerEl)
-			.setClass('file-organizer-rule');
-
-		// Single row with tag, filetype, filename pattern, folder, and delete
-		ruleSetting
-			.addText(text => text
-				.setPlaceholder('#tag')
-				.setValue(rule.tag || '')
-				.onChange(async (value) => {
-					// Ensure tag starts with #
-					if (value && !value.startsWith('#')) {
-						value = '#' + value;
-					}
-					rule.tag = value;
-					await this.plugin.saveRules();
-					// Update the input field to show the #
-					text.setValue(value);
-				}))
-			.addText(text => text
-				.setPlaceholder('type (png/pdf/md)')
-				.setValue(rule.fileType || '')
-				.onChange(async (value) => {
-					rule.fileType = value;
-					await this.plugin.saveRules();
-				}))
-			.addText(text => text
-				.setPlaceholder('filename pattern')
-				.setValue(rule.filenamePattern || '')
-				.onChange(async (value) => {
-					rule.filenamePattern = value;
-					await this.plugin.saveRules();
-				}))
-			.addText(text => text
-				.setPlaceholder('folder/path')
-				.setValue(rule.folder)
-				.onChange(async (value) => {
-					rule.folder = value;
-					await this.plugin.saveRules();
-				}))
-			.addButton(button => button
-				.setIcon('arrow-up')
-				.setTooltip('Move rule up (higher priority)')
-				.setDisabled(index === 0)
-				.onClick(async () => {
-					// Swap with previous rule
-					const temp = this.plugin.settings.rules[index - 1];
-					this.plugin.settings.rules[index - 1] = this.plugin.settings.rules[index];
-					this.plugin.settings.rules[index] = temp;
-					await this.plugin.saveRules();
-					this.display();
-				}))
-			.addButton(button => button
-				.setIcon('arrow-down')
-				.setTooltip('Move rule down (lower priority)')
-				.setDisabled(index === this.plugin.settings.rules.length - 1)
-				.onClick(async () => {
-					// Swap with next rule
-					const temp = this.plugin.settings.rules[index + 1];
-					this.plugin.settings.rules[index + 1] = this.plugin.settings.rules[index];
-					this.plugin.settings.rules[index] = temp;
-					await this.plugin.saveRules();
-					this.display();
-				}))
-			.addButton(button => button
-				.setIcon('trash')
-				.setTooltip('Delete rule')
-				.onClick(async () => {
-					this.plugin.settings.rules.splice(index, 1);
-					await this.plugin.saveRules();
-					this.display();
-				}));
-	}
-
-	addExcludedFolderSetting(containerEl: HTMLElement, folder: string, index: number) {
-		const folderSetting = new Setting(containerEl)
-			.setClass('file-organizer-excluded-folder');
-
-		folderSetting
-			.addText(text => text
-				.setPlaceholder('folder/path')
-				.setValue(folder)
-				.onChange(async (value) => {
-					this.plugin.settings.excludedFolders[index] = value;
-					await this.plugin.saveRules();
-				}))
-			.addButton(button => button
-				.setIcon('trash')
-				.setTooltip('Delete excluded folder')
-				.onClick(async () => {
-					this.plugin.settings.excludedFolders.splice(index, 1);
-					await this.plugin.saveRules();
-					this.display();
-				}));
 	}
 }
