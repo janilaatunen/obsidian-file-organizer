@@ -1,7 +1,7 @@
 import esbuild from "esbuild";
 import process from "process";
 import builtins from "builtin-modules";
-import { copyFileSync } from "fs";
+import { copyFileSync, existsSync } from "fs";
 import { homedir } from "os";
 
 const vault = `${homedir()}/Obsidian/Main/.obsidian/plugins/file-organizer`;
@@ -9,9 +9,15 @@ const vault = `${homedir()}/Obsidian/Main/.obsidian/plugins/file-organizer`;
 const deployPlugin = {
 	name: "vault-deploy",
 	setup(build) {
-		build.onEnd(() => {
-			copyFileSync("main.js", `${vault}/main.js`);
-			copyFileSync("manifest.json", `${vault}/manifest.json`);
+		build.onEnd((result) => {
+			if (result.errors.length) return;
+			if (!existsSync(vault)) {
+				console.warn(`Not deployed: ${vault} does not exist`);
+				return;
+			}
+			for (const file of ["main.js", "manifest.json", "styles.css"]) {
+				copyFileSync(file, `${vault}/${file}`);
+			}
 		});
 	}
 };

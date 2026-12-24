@@ -8,13 +8,16 @@ Automatically organize files in Obsidian by tags, file types, and filename patte
 
 - **Multiple matching criteria**: Tags (markdown only), file types, filename patterns, or combinations
 - **Automatic organization**: On startup and/or every 24 hours
+- **Review before moving**: See every planned move and uncheck the ones you don't want
 - **Excluded folders**: Protect specific directories from organization
-- **Safe**: Only moves files, never deletes or modifies content
-- **Silent operation**: Runs in background, notifies only when files are moved
+- **Safe**: Never deletes or overwrites files
+- **Quiet**: Runs in the background and notifies you only when files move or can't be moved
 
 ## Installation
 
-1. Download `main.js` and `manifest.json` from releases
+Requires Obsidian 1.14 or later.
+
+1. Download `main.js`, `manifest.json` and `styles.css` from releases
 2. Create folder: `.obsidian/plugins/file-organizer/`
 3. Copy files into folder
 4. Restart Obsidian
@@ -24,7 +27,7 @@ Automatically organize files in Obsidian by tags, file types, and filename patte
 
 ### Create Rules
 
-Go to Settings → File Organizer:
+Go to Settings → File Organizer and select **+** next to Rules. Open a rule to edit it. The page previews which files it would move.
 
 **Example rules:**
 - Move all files with `#archive` tag → `Archive/` folder
@@ -32,18 +35,22 @@ Go to Settings → File Organizer:
 - Move all `pdf` files → `Documents/`
 
 Each rule can use:
-- **Tag** (requires `#`, markdown files only)
+- **Tag** (with or without `#`, markdown files only)
 - **File type** (`png`, `pdf`, `md`, etc.)
-- **Filename pattern** (matches anywhere in filename)
+- **Name contains** (matches anywhere in the filename)
 - **Target folder** (required)
 
-Leave criteria empty to ignore. Multiple criteria = AND logic.
+Leave a condition empty to ignore it. When several are filled in, a file must match all of them. A rule without a target folder is off.
+
+Drag rules to reorder them. If a file matches several rules, the first one wins.
 
 ### Organization Options
 
-- **Organize on startup**: Runs when Obsidian launches
-- **Automatic organization**: Runs every 24 hours
-- **Organize Now**: Manual trigger
+- **Review moves**: Checks all files and lists the planned moves for you to confirm. Also available as the command "Organize files now"
+- **Run when Obsidian opens** and **Run every 24 hours**: Move files without asking. They check files changed since the last run, or all files after you change the rules or excluded folders
+- **Log moves in the daily note**: Adds a list of moved files to today's note
+
+Automatic runs can miss a file you add to the vault with an old modification date. Use **Review moves** to pick it up.
 
 ### Excluded Folders
 
@@ -51,10 +58,10 @@ Add folders to exclude (e.g., `Templates`). Files in excluded folders are never 
 
 ## How It Works
 
-1. Plugin checks all vault files against rules
-2. Matches files by specified criteria (tag/type/pattern)
-3. Moves matching files to target folders
-4. Shows notification: "Moved X files"
+1. The plugin checks files against your rules, from top to bottom
+2. It moves each match to the target folder of its first matching rule
+3. Obsidian updates links to moved files, following your setting in Files and links
+4. A notification tells how many files moved, and how many stayed because the name was taken
 
 ## Tag Detection
 
@@ -70,11 +77,11 @@ tags: archive
 This note #archive
 ```
 
-Both formats supported. Tag input requires `#` prefix.
+Both formats are supported. Nested tags such as `#archive/2025` need their own rule.
 
 ## Safety
 
-- Only moves files, never deletes
+- Never deletes files. Note content changes only when Obsidian updates links and when moves are logged in the daily note
 - Won't overwrite existing files
 - Skips files already in target folder
 - Creates folders if they don't exist
@@ -83,6 +90,7 @@ Both formats supported. Tag input requires `#` prefix.
 
 ```bash
 npm install
+npm test         # needs Node 22.18 or later
 npm run build
 ```
 
