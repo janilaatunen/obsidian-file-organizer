@@ -23,6 +23,15 @@ export interface PlannedMove<T extends OrganizableFile> {
 	nameTaken: boolean;
 }
 
+export function createRule(values: Partial<OrganizeRule> = {}): OrganizeRule {
+	const id = values.id || Math.random().toString(36).slice(2);
+	return { tag: '', folder: '', fileType: '', filenamePattern: '', ...values, id };
+}
+
+export function countFiles(count: number): string {
+	return `${count} ${count === 1 ? 'file' : 'files'}`;
+}
+
 /** Strips surrounding slashes and unifies separators. The vault root becomes an empty string. */
 export function normalizeFolderPath(path: string): string {
 	const trimmed = path.trim();

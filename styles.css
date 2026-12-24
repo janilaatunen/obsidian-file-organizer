@@ -1,0 +1,51 @@
+.file-organizer-summary {
+	color: var(--text-muted);
+	margin-block: 0 var(--size-4-3);
+}
+
+.file-organizer-moves {
+	max-height: 50vh;
+	overflow-y: auto;
+	padding: var(--size-4-1) var(--size-4-3) var(--size-4-2);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+}
+
+.file-organizer-group-heading,
+.file-organizer-move {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-2);
+}
+
+.file-organizer-group-heading {
+	padding-block: var(--size-4-3) var(--size-4-1);
+	font-weight: var(--font-semibold);
+}
+
+.file-organizer-icon {
+	display: flex;
+	color: var(--text-muted);
+}
+
+.file-organizer-move {
+	padding: var(--size-2-2) 0 var(--size-2-2) var(--size-4-6);
+	font-size: var(--font-ui-small);
+}
+
+.file-organizer-move input {
+	flex: none;
+	margin: 0;
+}
+
+.file-organizer-name {
+	flex: 1 1 auto;
+	overflow-wrap: anywhere;
+}
+
+.file-organizer-origin {
+	flex: 0 1 auto;
+	color: var(--text-muted);
+	text-align: end;
+	overflow-wrap: anywhere;
+}
