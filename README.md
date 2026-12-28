@@ -1,6 +1,6 @@
 # File Organizer
 
-> **⚠️ Disclaimer:** This plugin was vibe coded. Use at your own risk and back up your vault.
+> **⚠️ Disclaimer:** This plugin was built with AI coding agents. Use at your own risk and back up your vault.
 
 Automatically organize files in Obsidian by tags, file types, and filename patterns.
 
