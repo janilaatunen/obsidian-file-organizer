@@ -1,4 +1,5 @@
-import { Notice, Plugin, TFile, getAllTags, moment, normalizePath } from 'obsidian';
+import { Notice, Plugin, getAllTags, moment, normalizePath } from 'obsidian';
+import type { TFile } from 'obsidian';
 import { countFiles, createRule, normalizeFolderPath, planMoves, rulesSignature } from './organizer.ts';
 import type { OrganizableFile, OrganizeRule, PlannedMove } from './organizer.ts';
 import { ReviewModal } from './review-modal.ts';
@@ -34,23 +35,25 @@ const DEFAULT_SETTINGS: FileOrganizerSettings = {
 	lastMovedCount: null,
 	lastRulesSignature: '',
 	excludedFolders: ['Templates'],
-	logToDailyNote: true,
+	logToDailyNote: false,
 	dailyNotesFolder: 'Daily Notes'
 }
 
 export default class FileOrganizerPlugin extends Plugin {
 	settings: FileOrganizerSettings;
+	private settingTab: FileOrganizerSettingTab;
 	private isOrganizing = false;
 	private rulesEditedAt = 0;
 
 	async onload() {
 		await this.loadSettings();
-		this.addSettingTab(new FileOrganizerSettingTab(this.app, this));
+		this.settingTab = new FileOrganizerSettingTab(this.app, this);
+		this.addSettingTab(this.settingTab);
 
 		if (this.settings.organizeOnStartup) {
-			this.app.workspace.onLayoutReady(() => this.organizeAutomatically());
+			this.app.workspace.onLayoutReady(() => void this.organizeAutomatically());
 		}
-		this.registerInterval(window.setInterval(() => this.checkAndOrganize(), HOUR));
+		this.registerInterval(window.setInterval(() => void this.checkAndOrganize(), HOUR));
 
 		this.addCommand({
 			id: 'organize-files-now',
@@ -59,8 +62,14 @@ export default class FileOrganizerPlugin extends Plugin {
 		});
 	}
 
+	/** Settings can change on disk, for example when they sync from another device. */
+	async onExternalSettingsChange() {
+		await this.loadSettings();
+		this.settingTab.update();
+	}
+
 	async loadSettings() {
-		const saved: Partial<FileOrganizerSettings> | null = await this.loadData();
+		const saved = await this.loadData() as Partial<FileOrganizerSettings> | null;
 		this.settings = { ...DEFAULT_SETTINGS, ...saved };
 		this.settings.rules = this.settings.rules.map(rule => createRule(rule));
 		this.settings.excludedFolders = [...this.settings.excludedFolders];
@@ -105,9 +114,8 @@ export default class FileOrganizerPlugin extends Plugin {
 			new Notice('File Organizer: No files to move');
 			return;
 		}
-		new ReviewModal(this.app, moves, async chosen => {
-			await this.applyMoves(chosen);
-			onApplied?.();
+		new ReviewModal(this.app, moves, chosen => {
+			void this.applyMoves(chosen).then(onApplied);
 		}).open();
 	}
 
@@ -182,12 +190,13 @@ export default class FileOrganizerPlugin extends Plugin {
 		}
 	}
 
+	/** Adds to today's daily note. A missing note is never created, because it would lack the user's template. */
 	private async logToDailyNote(moves: Move[]) {
 		try {
 			const now = moment();
-			const folder = this.settings.dailyNotesFolder;
-			const path = normalizePath(`${folder}/${now.format('YYYY-MM-DD')}.md`);
-			await this.ensureFolder(folder);
+			const path = normalizePath(`${this.settings.dailyNotesFolder}/${now.format('YYYY-MM-DD')}.md`);
+			const note = this.app.vault.getFileByPath(path);
+			if (!note) return;
 
 			const filesByFolder = new Map<string, string[]>();
 			for (const { rule, file } of moves) {
@@ -198,12 +207,7 @@ export default class FileOrganizerPlugin extends Plugin {
 				entry += `- **${target}**: ${names.join(', ')}\n`;
 			}
 
-			const note = this.app.vault.getAbstractFileByPath(path);
-			if (note instanceof TFile) {
-				await this.app.vault.process(note, content => content + entry);
-			} else {
-				await this.app.vault.create(path, entry);
-			}
+			await this.app.vault.process(note, content => content + entry);
 		} catch (error) {
 			console.error('File Organizer: could not write to the daily note', error);
 		}

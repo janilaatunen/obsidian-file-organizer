@@ -41,13 +41,13 @@ export class FileOrganizerSettingTab extends PluginSettingTab {
 		if (scope === 'rule') {
 			const rule = this.findRule(id);
 			if (!rule) return;
-			const text = String(value ?? '');
+			const text = typeof value === 'string' ? value : '';
 			rule[field as keyof OrganizeRule] = field === 'filenamePattern' ? text : text.trim();
 			this.rulePageChanged = true;
 			this.refreshPreview?.();
 			await this.plugin.saveRules();
 		} else if (scope === 'excluded') {
-			this.plugin.settings.excludedFolders[Number(id)] = String(value ?? '');
+			this.plugin.settings.excludedFolders[Number(id)] = typeof value === 'string' ? value : '';
 			await this.plugin.saveRules();
 		} else {
 			await super.setControlValue(key, value);
@@ -89,7 +89,11 @@ export class FileOrganizerSettingTab extends PluginSettingTab {
 				items: [
 					{ name: 'Run when Obsidian opens', control: { type: 'toggle', key: 'organizeOnStartup' } },
 					{ name: 'Run every 24 hours', control: { type: 'toggle', key: 'automaticOrganization' } },
-					{ name: 'Log moves in the daily note', control: { type: 'toggle', key: 'logToDailyNote' } },
+					{
+						name: 'Log moves in the daily note',
+						desc: 'Skipped on days without a daily note.',
+						control: { type: 'toggle', key: 'logToDailyNote' }
+					},
 					{
 						name: 'Daily notes folder',
 						visible: () => settings.logToDailyNote,

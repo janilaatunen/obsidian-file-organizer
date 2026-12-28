@@ -59,10 +59,11 @@ export function fileMatchesRule(file: OrganizableFile, rule: OrganizeRule): bool
 	return true;
 }
 
+/** Compared without case, like the moves, so "templates" also protects "Templates". */
 export function isInExcludedFolder(filePath: string, excludedFolders: string[]): boolean {
 	return excludedFolders.some(excluded => {
-		const folder = normalizeFolderPath(excluded);
-		return folder !== '' && filePath.startsWith(folder + '/');
+		const folder = normalizeFolderPath(excluded).toLowerCase();
+		return folder !== '' && filePath.toLowerCase().startsWith(folder + '/');
 	});
 }
 
