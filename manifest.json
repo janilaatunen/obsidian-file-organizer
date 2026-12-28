@@ -1,10 +1,10 @@
 {
   "id": "file-organizer",
   "name": "File Organizer",
-  "version": "1.2.0",
-  "minAppVersion": "1.14.0",
+  "version": "1.2.1",
+  "minAppVersion": "1.16.0",
   "description": "Organize files by tags, file types, and filename patterns",
   "author": "Jani Laatunen",
-  "authorUrl": "",
+  "authorUrl": "https://github.com/janilaatunen",
   "isDesktopOnly": false
 }

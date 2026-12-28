@@ -15,7 +15,7 @@ Automatically organize files in Obsidian by tags, file types, and filename patte
 
 ## Installation
 
-Requires Obsidian 1.14 or later.
+Requires Obsidian 1.16 or later.
 
 1. Download `main.js`, `manifest.json` and `styles.css` from releases
 2. Create folder: `.obsidian/plugins/file-organizer/`
@@ -48,13 +48,13 @@ Drag rules to reorder them. If a file matches several rules, the first one wins.
 
 - **Review moves**: Checks all files and lists the planned moves for you to confirm. Also available as the command "Organize files now"
 - **Run when Obsidian opens** and **Run every 24 hours**: Move files without asking. They check files changed since the last run, or all files after you change the rules or excluded folders
-- **Log moves in the daily note**: Adds a list of moved files to today's note
+- **Log moves in the daily note**: Adds a list of moved files to today's note. Off by default. If today's note doesn't exist, the log is skipped and no note is created
 
 Automatic runs can miss a file you add to the vault with an old modification date. Use **Review moves** to pick it up.
 
 ### Excluded Folders
 
-Add folders to exclude (e.g., `Templates`). Files in excluded folders are never moved.
+Add folders to exclude (e.g., `Templates`). Files in excluded folders are never moved. Upper and lower case are treated the same.
 
 ## How It Works
 
@@ -88,11 +88,19 @@ Both formats are supported. Nested tags such as `#archive/2025` need their own r
 
 ## Development
 
+Needs Node 22.18 or later.
+
 ```bash
 npm install
-npm test         # needs Node 22.18 or later
-npm run build
+npm test
+npm run lint
+npm run build    # writes the plugin to dist/
+npm run dev      # same, and rebuilds when a file changes
 ```
+
+Builds never write to a vault. To try one, copy the files from `dist/` to `<vault>/.obsidian/plugins/file-organizer/` and reload Obsidian. Leave `data.json` in that folder alone: it holds your settings.
+
+To release, run `npm version <version> --no-git-tag-version`, then `npm run build`, and attach the files in `dist/` to the GitHub release.
 
 ## License
 

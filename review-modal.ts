@@ -1,19 +1,24 @@
-import { App, ButtonComponent, Modal, setIcon } from 'obsidian';
+import { App, ConfirmationModal, setIcon } from 'obsidian';
+import type { ConfirmationButton } from 'obsidian';
 import type { Move } from './main.ts';
 import { countFiles } from './organizer.ts';
 
 /** Lists planned moves by target folder and applies the ones left checked. */
-export class ReviewModal extends Modal {
+export class ReviewModal extends ConfirmationModal {
 	private readonly movable: Move[];
 	private readonly blocked: Move[];
 	private readonly chosen: Set<Move>;
-	private confirmButton: ButtonComponent;
+	private confirmButton: ConfirmationButton;
 
 	constructor(app: App, moves: Move[], private readonly onConfirm: (moves: Move[]) => void) {
 		super(app);
 		this.movable = moves.filter(move => !move.nameTaken);
 		this.blocked = moves.filter(move => move.nameTaken);
 		this.chosen = new Set(this.movable);
+		this.addButton(button => {
+			this.confirmButton = button.setCta().onClick(() => this.onConfirm([...this.chosen]));
+		});
+		this.addCancelButton();
 	}
 
 	onOpen() {
@@ -28,17 +33,7 @@ export class ReviewModal extends Modal {
 		for (const [folder, moves] of byFolder) this.addGroup(list, 'folder', folder, moves);
 		if (this.blocked.length) this.addGroup(list, 'triangle-alert', 'Name already taken', this.blocked);
 
-		const buttons = this.contentEl.createDiv('modal-button-container');
-		new ButtonComponent(buttons).setButtonText('Cancel').onClick(() => this.close());
-		this.confirmButton = new ButtonComponent(buttons).setCta().onClick(() => {
-			this.close();
-			this.onConfirm([...this.chosen]);
-		});
 		this.updateConfirmButton();
-	}
-
-	onClose() {
-		this.contentEl.empty();
 	}
 
 	private summary(): string {

@@ -64,6 +64,7 @@ test('excluded folders and their subfolders are left alone', () => {
 	const files = [file('Templates/a.png'), file('Templates/Sub/b.png'), file('Templates old/c.png')];
 	assert.deepEqual(moves(files, [rule({ fileType: 'png', folder: 'Images' })], ['/Templates/', '']), ['Templates old/c.png -> Images/c.png']);
 	assert.equal(isInExcludedFolder('Inbox/a.png', ['', '/']), false);
+	assert.equal(isInExcludedFolder('Templates/a.png', ['templates']), true);
 });
 
 test('taken names are reported, including two files heading for the same name', () => {
